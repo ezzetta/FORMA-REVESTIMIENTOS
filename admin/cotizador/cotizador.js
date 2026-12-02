@@ -305,16 +305,22 @@
       return compasRobleCeniza;
     }
     // The price list groups these variants under one row. The storefront has
-    // a separate, verified ficha for each supplier SKU (HY-C001-1, HY-C002-2).
+    // a separate, verified ficha for each colour and supplier SKU.
     if (normalize(product.name).startsWith('revestimiento flexible autoadhesivo')) {
       const id = {
         'blanco rugoso':'rollo-piedra-flexible-autoadhesiva-blanco-rugoso-0-60-x3-mts-9b5112',
         'gris tavertino':'rollo-piedra-flexible-autoadhesiva-tiza-simil-cemento-0-60-x3-mts-54be40',
         'gris travertino':'rollo-piedra-flexible-autoadhesiva-tiza-simil-cemento-0-60-x3-mts-54be40',
+        'beige':'wpc-autoadhesivo-beige-0-60-3-m-5d3785',
+        'gris claro':'wpc-autoadhesivo-gris-claro-0-6-x-3-metros-79bab8',
+        'gris oscuro':'wpc-autoadhesivo-gris-oscuro-0-6-x-3-metros-640f14',
+        'marron claro':'wpc-autoadhesivo-marron-claro-0-60-3-m-8a0e76',
+        'marron':'wpc-autoadhesivo-marron-oscuro-0-6-x-3-metros-b4d190',
+        'marron oscuro':'wpc-autoadhesivo-marron-oscuro-0-6-x-3-metros-b4d190',
       }[normalize(color).trim()];
       if (id) {
         const gallery = photos.filter(photo => photo.catalogId === id && photo.association === 'exact');
-        const photo = gallery.find(photo => /detalle/i.test(photo.kind)) || gallery[0];
+        const photo = gallery.find(photo => /rollo|presentacion|detalle/i.test(normalize(photo.kind || ''))) || gallery[1] || gallery[0];
         if (photo) return {...photo,suggested:true};
       }
     }

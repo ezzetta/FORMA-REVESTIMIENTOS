@@ -23,6 +23,14 @@
       "value": "0,60 × 3 m"
     },
     {
+      "label": "Presentación",
+      "value": "Rollo"
+    },
+    {
+      "label": "Rendimiento",
+      "value": "1,8 m² por rollo"
+    },
+    {
       "label": "Espesor",
       "value": "3 mm"
     },
@@ -57,9 +65,9 @@
       "generated": true
     },
     {
-      "src": "/assets/products/editorial/wallpanel-20261025/c37f33e4390a599b.webp",
-      "alt": "WPC Autoadhesivo Marrón Claro 0,60 × 3 m · Presentación y trama (simulación)",
-      "kind": "Detalle de producto",
+      "src": "/assets/products/editorial/wallpanel-rollos-20261202/rollo-wall-panel-marron-claro-sin-marca.webp",
+      "alt": "WPC Autoadhesivo Marrón Claro 0,60 × 3 m · Presentación en rollo sin marca (simulación)",
+      "kind": "Detalle de producto · Presentación en rollo",
       "association": "exact",
       "counts_as_photo": true,
       "generated": true

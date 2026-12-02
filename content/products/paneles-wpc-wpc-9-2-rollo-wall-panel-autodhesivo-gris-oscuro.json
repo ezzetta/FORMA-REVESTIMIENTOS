@@ -2,7 +2,7 @@
   "id": "paneles-wpc-wpc-9-2-rollo-wall-panel-autodhesivo-gris-oscuro",
   "category": "Muros y paredes",
   "name": "WPC Autoadhesivo Gris Oscuro 0.6 x 3 metros",
-  "meta": "3MX60CM",
+  "meta": "0,60 × 3 m · 1,80 m² por rollo · Autoadhesivo",
   "price": "Consultar precio",
   "image": "assets/products/editorial/autoadhesivos-v3-20261025/paneles-wpc-wpc-9-2-rollo-wall-panel-autodhesivo-gris-oscuro.webp",
   "image_status": "verified",
@@ -31,9 +31,9 @@
       "generated": true
     },
     {
-      "src": "/assets/products/editorial/wallpanel-20261025/e6bd3bb522b84775.webp",
-      "alt": "WPC Autoadhesivo Gris Oscuro 0.6 x 3 metros · Presentación y trama (simulación)",
-      "kind": "Detalle de producto",
+      "src": "/assets/products/editorial/wallpanel-rollos-20261202/rollo-wall-panel-gris-oscuro-sin-marca.webp",
+      "alt": "WPC Autoadhesivo Gris Oscuro 0.6 x 3 metros · Presentación en rollo sin marca (simulación)",
+      "kind": "Detalle de producto · Presentación en rollo",
       "association": "exact",
       "counts_as_photo": true,
       "generated": true
@@ -85,8 +85,12 @@
       "value": "3 mm"
     },
     {
+      "label": "Presentación",
+      "value": "Rollo"
+    },
+    {
       "label": "Rendimiento",
-      "value": "1,8 m² por unidad"
+      "value": "1,8 m² por rollo"
     },
     {
       "label": "Material",
@@ -97,9 +101,9 @@
   "variant_group": "",
   "pricing": {
     "amount": null,
-    "unit": "unidad",
+    "unit": "rollo",
     "show_price": false,
-    "coverage_m2": null,
+    "coverage_m2": 1.8,
     "discount_percent": 0
   },
   "product_type": "Wall panel autoadhesivo",

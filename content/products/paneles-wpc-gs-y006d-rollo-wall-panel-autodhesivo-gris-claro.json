@@ -2,7 +2,7 @@
   "id": "paneles-wpc-gs-y006d-rollo-wall-panel-autodhesivo-gris-claro",
   "category": "Muros y paredes",
   "name": "WPC Autoadhesivo Gris Claro 0.6 x 3 metros",
-  "meta": "3MX60CM",
+  "meta": "0,60 × 3 m · 1,80 m² por rollo · Autoadhesivo",
   "price": "Consultar precio",
   "image": "assets/products/editorial/autoadhesivos-v3-20261025/paneles-wpc-gs-y006d-rollo-wall-panel-autodhesivo-gris-claro.webp",
   "image_status": "verified",
@@ -31,9 +31,9 @@
       "generated": true
     },
     {
-      "src": "/assets/products/editorial/wallpanel-20261025/9ff36abcec3b599d.webp",
-      "alt": "WPC Autoadhesivo Gris Claro 0.6 x 3 metros · Presentación y trama (simulación)",
-      "kind": "Detalle de producto",
+      "src": "/assets/products/editorial/wallpanel-rollos-20261202/rollo-wall-panel-gris-claro-sin-marca.webp",
+      "alt": "WPC Autoadhesivo Gris Claro 0.6 x 3 metros · Presentación en rollo sin marca (simulación)",
+      "kind": "Detalle de producto · Presentación en rollo",
       "association": "exact",
       "counts_as_photo": true,
       "generated": true
@@ -69,8 +69,12 @@
       "value": "3 mm"
     },
     {
+      "label": "Presentación",
+      "value": "Rollo"
+    },
+    {
       "label": "Rendimiento",
-      "value": "1,8 m² por unidad"
+      "value": "1,8 m² por rollo"
     },
     {
       "label": "Material",
@@ -81,9 +85,9 @@
   "variant_group": "",
   "pricing": {
     "amount": null,
-    "unit": "unidad",
+    "unit": "rollo",
     "show_price": false,
-    "coverage_m2": null,
+    "coverage_m2": 1.8,
     "discount_percent": 0
   },
   "product_type": "Wall panel autoadhesivo",

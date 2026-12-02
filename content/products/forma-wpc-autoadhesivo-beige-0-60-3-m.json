@@ -23,6 +23,14 @@
       "value": "0,60 × 3 m"
     },
     {
+      "label": "Presentación",
+      "value": "Rollo"
+    },
+    {
+      "label": "Rendimiento",
+      "value": "1,8 m² por rollo"
+    },
+    {
       "label": "Espesor",
       "value": "3 mm"
     },
@@ -57,12 +65,11 @@
       "generated": true
     },
     {
-      "src": "/assets/products/editorial/wallpanel-20261025/cc5155b003dedb94.webp",
-      "alt": "WPC Autoadhesivo Beige 0,60 × 3 m · Presentación y trama (simulación)",
-      "kind": "Detalle de producto",
+      "src": "/assets/products/editorial/wallpanel-rollos-20261202/rollo-wall-panel-beige-sin-marca.webp",
+      "alt": "WPC Autoadhesivo Beige 0,60 × 3 m · Presentación en rollo sin marca",
+      "kind": "Detalle de producto · Presentación en rollo",
       "association": "exact",
-      "counts_as_photo": true,
-      "generated": true
+      "counts_as_photo": true
     },
     {
       "src": "/assets/products/public/dd2b58253bfb5505ddcc5a28.webp",
