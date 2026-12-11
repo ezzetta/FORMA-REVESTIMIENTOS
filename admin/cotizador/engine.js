@@ -64,6 +64,15 @@
     }
     return Object.fromEntries(Object.entries(totals).map(([field,value]) => [field,round(value)]));
   }
-  root.VitaEngine = {catalog, calculate, quoteTotals, round};
+  function quotePrice(product, result, displayMode = 'total') {
+    if (displayMode === 'unit' && number(product?.pieceNet) !== null) {
+      return {mode:'unit',net:product.pieceNet,unit:product.sale === 'Rollo' ? 'rollo' : 'pieza'};
+    }
+    if (displayMode === 'area' && number(product?.areaNet) !== null) {
+      return {mode:'area',net:product.areaNet,unit:product.coverageUnit || 'm² / ml'};
+    }
+    return {mode:'total',net:number(result?.net),unit:null};
+  }
+  root.VitaEngine = {catalog, calculate, quoteTotals, quotePrice, round};
   if (typeof module !== 'undefined') module.exports = root.VitaEngine;
 })(globalThis);

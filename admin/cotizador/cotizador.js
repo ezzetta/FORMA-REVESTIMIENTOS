@@ -241,6 +241,12 @@
       [`Por ${product.sale.toLowerCase()}`,product.saleNet,product.yieldPerPiece ? `${number.format(product.count * product.yieldPerPiece)} ${product.coverageUnit} por ${product.sale.toLowerCase()}` : `${product.count} elemento${product.count === 1 ? '' : 's'}`],
     ].map(([label,net,detail]) => `<div class="price"><small>${escape(label)}</small><strong>${displayMoney(net)}${net !== null ? ' + IVA' : ''}</strong><small>${escape(detail)}</small></div>`).join('') : '';
     $('mode').options[1].textContent = product ? `Por ${product.sale.toLowerCase()}` : 'Presentación de venta';
+    const display = $('quoteDisplay');
+    display.options[1].textContent = product?.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza';
+    display.options[1].disabled = !product || product.pieceNet === null;
+    display.options[2].textContent = `Precio por ${product?.coverageUnit || 'm² / ml'}`;
+    display.options[2].disabled = !product || product.areaNet === null;
+    if (display.selectedOptions[0]?.disabled) display.value = 'total';
     previewPhoto();
     updateCalculation();
   }
@@ -260,6 +266,21 @@
     if (result.targetUnit) return `${number.format(result.requested)} ${result.targetUnit}`;
     if (result.mode === 'piece') return `${number.format(result.requested)} ${result.requested === 1 ? 'pieza' : 'piezas'}`;
     return formatCount(product,{count:result.requested});
+  }
+
+  function linePrice(item) {
+    const price = VitaEngine.quotePrice(item.product,item.result,item.displayMode);
+    return {...price,billing:price.mode === 'total' ? formatCount(item.product,item.result) : `Por ${price.unit}`};
+  }
+
+  function displayOptions(item) {
+    const {product} = item;
+    const current = linePrice(item).mode;
+    return [
+      ['total','Presentación completa',true],
+      ['unit',product.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza',product.pieceNet !== null],
+      ['area',`Precio por ${product.coverageUnit || 'm² / ml'}`,product.areaNet !== null],
+    ].filter(([, ,available]) => available).map(([value,label]) => `<option value="${value}"${value === current ? ' selected' : ''}>${escape(label)}</option>`).join('');
   }
 
   function updateCalculation() {
@@ -357,7 +378,7 @@
     event.preventDefault();
     const result = updateCalculation(), product = selected();
     if (!result || !product) return;
-    state.items.push({product:{...product},result,room:$('room').value.trim(),color:$('color').value,photo:previewPhoto(),photoChosen:true});
+    state.items.push({product:{...product},result,room:$('room').value.trim(),color:$('color').value,displayMode:$('quoteDisplay').value,photo:previewPhoto(),photoChosen:true});
     changeQuote();
     showQuote();
   });
@@ -379,7 +400,8 @@
   function showQuote() {
     const productItems = orderedItems().map(({item,originalIndex},position) => {
       const {product,result,room,color,photo} = item;
-      return `<article class="item"><h3>${escape(product.name)}</h3><button type="button" data-remove="${originalIndex}" aria-label="Quitar ítem ${position+1}">Quitar</button><p><small>${escape([room,color].filter(Boolean).join(' · '))}</small><br>${escape(scopeText(product,result))}</p><strong>${money.format(result.net)} sin IVA</strong><details class="item-photo"><summary>${photo ? 'Cambiar foto del producto' : 'Asignar foto al producto'}</summary><div data-photo-editor="${originalIndex}"></div></details></article>`;
+      const line = linePrice(item);
+      return `<article class="item"><h3>${escape(product.name)}</h3><button type="button" data-remove="${originalIndex}" aria-label="Quitar ítem ${position+1}">Quitar</button><p><small>${escape([room,color].filter(Boolean).join(' · '))}</small><br>${escape(scopeText(product,result))}</p><strong>${money.format(line.net)} sin IVA${line.mode === 'total' ? '' : ` · por ${escape(line.unit)}`}</strong><label class="item-display">Mostrar al cliente<select data-display-mode="${originalIndex}">${displayOptions(item)}</select></label><details class="item-photo"><summary>${photo ? 'Cambiar foto del producto' : 'Asignar foto al producto'}</summary><div data-photo-editor="${originalIndex}"></div></details></article>`;
     }).join('');
     const mountingItems = manualCharges().map(charge => `<article class="item manual-item"><div><h3>${escape(charge.label)}</h3><p><small>Importe ingresado manualmente</small></p></div><strong>${money.format(charge.net)} sin IVA</strong></article>`).join('');
     $('items').innerHTML = productItems || mountingItems ? productItems+mountingItems : '<p class="subtle">Agregá un producto o un costo de montaje para empezar el presupuesto.</p>';
@@ -419,13 +441,14 @@
     const withPhotos = $('showPhotos').checked;
     const details = (item,index) => {
       const {product:p,result:r,room,color} = item;
+      const line = linePrice(item);
       const references = [];
       const ref = (label,net) => [label,`${money.format(net)} + IVA`];
       if (room) references.push(['Ambiente',room]);
       if (color) references.push(['Color/trama',color]);
-      if ($('showUnit').checked && p.pieceNet !== null) references.push(ref(p.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por pieza',p.pieceNet));
-      if ($('showPack').checked && ['Caja','Pack'].includes(p.sale)) references.push(ref(`Precio por presentación (${p.count} unidades${p.yieldPerPiece ? `, ${number.format(p.count*p.yieldPerPiece)} ${p.coverageUnit}` : ''})`,p.saleNet));
-      if ($('showArea').checked && p.areaNet !== null) references.push(ref(`Precio de referencia por ${p.coverageUnit || 'm² / ml'}`,p.areaNet));
+      if ($('showUnit').checked && line.mode !== 'unit' && p.pieceNet !== null) references.push(ref(p.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por pieza',p.pieceNet));
+      if ($('showPack').checked && line.mode === 'total' && ['Caja','Pack'].includes(p.sale)) references.push(ref(`Precio por presentación (${p.count} unidades${p.yieldPerPiece ? `, ${number.format(p.count*p.yieldPerPiece)} ${p.coverageUnit}` : ''})`,p.saleNet));
+      if ($('showArea').checked && line.mode !== 'area' && p.areaNet !== null) references.push(ref(`Precio de referencia por ${p.coverageUnit || 'm² / ml'}`,p.areaNet));
       if ($('showCompute').checked) {
         references.push(['Solicitado por el cliente',requestedText(p,r)]);
         if (r.waste) references.push(['Con merma',`${number.format(r.needed)} ${r.targetUnit} (${number.format(r.waste)}%)`]);
@@ -433,7 +456,7 @@
       }
       if (r.discount) references.push(['Descuento aplicado',`${number.format(r.discount)}%`]);
       const photo = withPhotos ? photoMarkup(item.photo) : '';
-      return `<tr class="quote-item"><td><div class="quote-product${photo ? ' has-photo' : ''}">${photo}<div><strong>${index+1}. ${escape(p.name)}</strong><div class="quote-references">${references.map(([label,value])=>`<small><b>${escape(label)}:</b> ${escape(value)}</small>`).join('')}</div></div></div></td><td>${escape(formatCount(p,r))}</td><td>${money.format(r.net)}</td></tr>`;
+      return `<tr class="quote-item"><td><div class="quote-product${photo ? ' has-photo' : ''}">${photo}<div><strong>${index+1}. ${escape(p.name)}</strong><div class="quote-references">${references.map(([label,value])=>`<small><b>${escape(label)}:</b> ${escape(value)}</small>`).join('')}</div></div></div></td><td>${escape(line.billing)}</td><td>${money.format(line.net)}${line.mode === 'total' ? '' : `<small>por ${escape(line.unit)}</small>`}</td></tr>`;
     };
     const contact = [$('clientPhone').value,$('clientEmail').value].filter(Boolean).map(escape).join(' · ');
     const client = $('client').value || $('company').value || 'Cliente';
@@ -460,7 +483,7 @@
     $('document').innerHTML = `<article class="print-doc">
       <header><div class="letterhead"><img src="../../assets/forma-logo.svg" alt="FORMA Revestimientos"><p>Puerto Madryn · Chubut<br>+54 9 280 487-4717<br>www.formarevestimientos.com.ar</p></div>
       <div class="client-heading"><h1>${escape(client)}</h1>${$('client').value && $('company').value ? `<p class="client-company">${escape($('company').value)}</p>` : ''}${contact ? `<p>${contact}</p>` : ''}<p class="quote-meta">${quoteId} · ${escape(date.format(quoteDate))}${$('validity').value ? ' · Vigencia: '+escape($('validity').value) : ''}</p></div></header>
-      <table><thead><tr><th>Producto</th><th>Se factura</th><th>Importe sin IVA</th></tr></thead>
+      <table><thead><tr><th>Producto</th><th>Se factura</th><th>Precio sin IVA</th></tr></thead>
         <tbody>${rows.slice(0,-1).join('')}</tbody>
         <tbody class="quote-tail">${rows.at(-1)}${summary}</tbody>
       </table>
@@ -479,6 +502,14 @@
     const button = event.target.closest('[data-remove]');
     if (!button) return;
     state.items.splice(Number(button.dataset.remove),1);
+    changeQuote(); showQuote();
+  });
+  $('items').addEventListener('change',event => {
+    const select = event.target.closest('[data-display-mode]');
+    if (!select) return;
+    const item = state.items[Number(select.dataset.displayMode)];
+    if (!item) return;
+    item.displayMode = select.value;
     changeQuote(); showQuote();
   });
   $('items').addEventListener('toggle',event => {
