@@ -8,7 +8,8 @@
   const displayMoney = value => value === null ? 'Sin precio' : money.format(value);
   const decimal = id => $(id).value === '' ? NaN : Number($(id).value);
   const key = 'forma.cotizador.v1';
-  const fields = ['client','company','clientPhone','clientEmail','validity','conditions','itemOrder'];
+  const manualFieldIds = new Set(['installationLabor','installationMaterials']);
+  const fields = ['client','company','clientPhone','clientEmail','validity','conditions','itemOrder',...manualFieldIds];
   const options = ['showUnit','showArea','showPack','showCompute','showPhotos','showTotal'];
   const photos = (window.FORMA_PRODUCTS || []).flatMap(product => (product.gallery || []).map(photo => ({...photo,name:product.name,catalogId:product.id})))
     .filter(photo => /^\/?assets\/products\/public\/[\w.-]+\.(webp|png|jpe?g)$/i.test(photo.src))
@@ -39,11 +40,20 @@
   const revisionName = revision => revision === 0 ? 'Original' : `Rev. ${revision}`;
   const needsSave = () => !state.savedQuote || state.quoteDirty;
 
+  function manualCharges() {
+    return [
+      {id:'installationLabor',label:'Mano de obra de montaje',billing:'1 servicio'},
+      {id:'installationMaterials',label:'Materiales de montaje',billing:'1 lote'},
+    ].map(charge => ({...charge,net:VitaEngine.round(decimal(charge.id))})).filter(charge => charge.net > 0);
+  }
+
+  const hasQuoteContent = () => state.items.length > 0 || manualCharges().length > 0;
+
   function updateQuoteControls() {
     const saved = state.savedQuote;
     $('quoteNumber').value = saved ? `${quoteNumber(saved.number)}${saved.revision ? ` · ${revisionName(saved.revision)}` : ''}` : '';
     $('saveQuote').textContent = saved ? 'Guardar revisión' : 'Guardar presupuesto';
-    $('saveQuote').disabled = archiveBusy || !state.items.length || !needsSave();
+    $('saveQuote').disabled = archiveBusy || !hasQuoteContent() || !needsSave();
     $('newQuote').disabled = archiveBusy;
     $('openQuote').disabled = archiveBusy || !$('historyQuote').value;
   }
@@ -98,7 +108,7 @@
 
   async function archiveCurrentQuote() {
     if (!needsSave()) return true;
-    if (archiveBusy || !state.items.length) return false;
+    if (archiveBusy || !hasQuoteContent()) return false;
     archiveBusy = true;
     updateQuoteControls();
     const pendingEdit = editCount;
@@ -124,7 +134,7 @@
 
   async function openArchivedQuote() {
     if (archiveBusy || !$('historyQuote').value) return;
-    if (state.items.length && needsSave() && !window.confirm('¿Abrir la versión guardada y reemplazar el borrador actual?')) return;
+    if (hasQuoteContent() && needsSave() && !window.confirm('¿Abrir la versión guardada y reemplazar el borrador actual?')) return;
     archiveBusy = true;
     updateQuoteControls();
     try {
@@ -144,7 +154,7 @@
 
   function startNewQuote() {
     if (archiveBusy) return;
-    if (state.items.length && needsSave() && !window.confirm('¿Empezar un presupuesto nuevo y reemplazar el borrador actual?')) return;
+    if (hasQuoteContent() && needsSave() && !window.confirm('¿Empezar un presupuesto nuevo y reemplazar el borrador actual?')) return;
     state.savedQuote = null;
     state.items = [];
     for (const id of fields) if (id !== 'itemOrder') $(id).value = '';
@@ -353,7 +363,7 @@
   });
 
   function totalsMarkup() {
-    const totals = ['net','gross','tax','discountValue'].reduce((out,field) => ({...out,[field]:VitaEngine.round(state.items.reduce((sum,item) => sum+item.result[field],0))}),{});
+    const totals = VitaEngine.quoteTotals(state.items.map(item => item.result),manualCharges().map(charge => charge.net));
     return `${totals.discountValue ? `<span>Descuentos sin IVA</span><span>${money.format(totals.discountValue)}</span>` : ''}<span>Subtotal sin IVA</span><span>${money.format(totals.net)}</span><span>IVA</span><span>${money.format(totals.tax)}</span><strong>Total final</strong><strong>${money.format(totals.gross)}</strong>`;
   }
 
@@ -367,13 +377,15 @@
   }
 
   function showQuote() {
-    $('items').innerHTML = state.items.length ? orderedItems().map(({item,originalIndex},position) => {
+    const productItems = orderedItems().map(({item,originalIndex},position) => {
       const {product,result,room,color,photo} = item;
       return `<article class="item"><h3>${escape(product.name)}</h3><button type="button" data-remove="${originalIndex}" aria-label="Quitar ítem ${position+1}">Quitar</button><p><small>${escape([room,color].filter(Boolean).join(' · '))}</small><br>${escape(scopeText(product,result))}</p><strong>${money.format(result.net)} sin IVA</strong><details class="item-photo"><summary>${photo ? 'Cambiar foto del producto' : 'Asignar foto al producto'}</summary><div data-photo-editor="${originalIndex}"></div></details></article>`;
-    }).join('') : '<p class="subtle">Agregá un producto para empezar el presupuesto.</p>';
-    $('totals').innerHTML = state.items.length ? totalsMarkup() : '';
-    $('printTop').disabled = $('printButton').disabled = !state.items.length;
-    $('clearQuote').hidden = !state.items.length;
+    }).join('');
+    const mountingItems = manualCharges().map(charge => `<article class="item manual-item"><div><h3>${escape(charge.label)}</h3><p><small>Importe ingresado manualmente</small></p></div><strong>${money.format(charge.net)} sin IVA</strong></article>`).join('');
+    $('items').innerHTML = productItems || mountingItems ? productItems+mountingItems : '<p class="subtle">Agregá un producto o un costo de montaje para empezar el presupuesto.</p>';
+    $('totals').innerHTML = hasQuoteContent() ? totalsMarkup() : '';
+    $('printTop').disabled = $('printButton').disabled = !hasQuoteContent();
+    $('clearQuote').hidden = !hasQuoteContent();
     updateQuoteControls();
   }
 
@@ -402,7 +414,7 @@
   }
 
   function showPreview() {
-    if (!state.items.length) return;
+    if (!hasQuoteContent()) return;
     const items = orderedItems().map(({item}) => item);
     const withPhotos = $('showPhotos').checked;
     const details = (item,index) => {
@@ -431,6 +443,7 @@
     const quoteDate = !needsSave() ? new Date(state.savedQuote.savedAt) : new Date();
     $('savePdf').textContent = needsSave() ? 'Guardar e imprimir / Guardar PDF' : 'Imprimir / Guardar como PDF';
     const rows = items.map(details);
+    rows.push(...manualCharges().map((charge,index) => `<tr class="quote-item manual-quote-item"><td><strong>${items.length+index+1}. ${escape(charge.label)}</strong><small>Importe ingresado manualmente</small></td><td>${escape(charge.billing)}</td><td>${money.format(charge.net)}</td></tr>`));
     const terms = $('conditions').value ? `<p class="terms">${escape($('conditions').value)}</p>` : '';
     const totals = $('showTotal').checked ? `<div class="totals">${totalsMarkup()}</div>` : '';
     const summary = `<tr class="quote-summary"><td colspan="3">
@@ -514,7 +527,7 @@
     });
     paint();
   },true);
-  $('clearQuote').addEventListener('click',() => { if (window.confirm('¿Vaciar los productos del presupuesto?')) { state.items = []; changeQuote(); showQuote(); } });
+  $('clearQuote').addEventListener('click',() => { if (window.confirm('¿Vaciar los productos y costos de montaje del presupuesto?')) { state.items = []; for (const id of manualFieldIds) $(id).value = ''; changeQuote(); showQuote(); } });
   $('newQuote').addEventListener('click',startNewQuote);
   $('saveQuote').addEventListener('click',archiveCurrentQuote);
   $('openQuote').addEventListener('click',openArchivedQuote);
@@ -535,7 +548,7 @@
     } finally { $('savePdf').disabled = false; }
   });
   for (const id of [...fields,...options]) {
-    if (id !== 'itemOrder') $(id).addEventListener('input',changeQuote);
+    if (id !== 'itemOrder') $(id).addEventListener('input',() => { changeQuote(); if (manualFieldIds.has(id)) showQuote(); });
   }
   $('itemOrder').addEventListener('change',() => { changeQuote(); showQuote(); });
   for (const item of state.items) {

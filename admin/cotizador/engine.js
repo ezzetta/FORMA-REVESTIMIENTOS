@@ -48,6 +48,22 @@
     return {mode, requested, targetUnit, needed, count, coverage:saleYield ? count * saleYield : null,
       netBefore, net, gross, tax:round(gross - net), discountValue:round(netBefore - net), discount, waste:targetUnit ? waste : 0};
   }
-  root.VitaEngine = {catalog, calculate, round};
+  function quoteTotals(results, manualNetAmounts = [], taxRate = 0.21) {
+    if (!Array.isArray(results) || !Array.isArray(manualNetAmounts) || !(taxRate >= 0)) throw new Error('No se pudieron calcular los totales del presupuesto.');
+    const totals = results.reduce((out,result) => {
+      for (const field of ['net','gross','tax','discountValue']) out[field] += number(result?.[field]) ?? 0;
+      return out;
+    },{net:0,gross:0,tax:0,discountValue:0});
+    for (const amount of manualNetAmounts) {
+      const net = number(amount);
+      if (!(net > 0)) continue;
+      const gross = round(net * (1 + taxRate));
+      totals.net += net;
+      totals.gross += gross;
+      totals.tax += round(gross - net);
+    }
+    return Object.fromEntries(Object.entries(totals).map(([field,value]) => [field,round(value)]));
+  }
+  root.VitaEngine = {catalog, calculate, quoteTotals, round};
   if (typeof module !== 'undefined') module.exports = root.VitaEngine;
 })(globalThis);
