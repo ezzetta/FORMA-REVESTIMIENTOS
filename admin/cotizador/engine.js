@@ -65,13 +65,41 @@
     return Object.fromEntries(Object.entries(totals).map(([field,value]) => [field,round(value)]));
   }
   function quotePrice(product, result, displayMode = 'total') {
+    if (displayMode === 'exact') {
+      let quantity, netUnit, grossUnit, unit;
+      if (result?.targetUnit) {
+        quantity = number(result.needed);
+        netUnit = number(product?.areaNet) ?? (number(product?.pieceNet) !== null && number(product?.yieldPerPiece) > 0 ? product.pieceNet / product.yieldPerPiece : null);
+        grossUnit = number(product?.areaGross) ?? (number(product?.pieceGross) !== null && number(product?.yieldPerPiece) > 0 ? product.pieceGross / product.yieldPerPiece : null);
+        unit = result.targetUnit;
+      } else if (result?.mode === 'piece') {
+        quantity = number(result.requested);
+        netUnit = number(product?.pieceNet);
+        grossUnit = number(product?.pieceGross);
+        unit = product?.sale === 'Rollo' ? 'rollo' : 'pieza';
+      } else {
+        quantity = number(result?.requested);
+        netUnit = number(product?.saleNet);
+        grossUnit = number(product?.saleGross);
+        unit = product?.sale?.toLowerCase() || 'presentación';
+      }
+      if (quantity !== null && quantity > 0 && netUnit !== null) {
+        const discount = number(result?.discount) ?? 0;
+        const factor = 1 - discount / 100;
+        const netBefore = round(quantity * netUnit);
+        const net = round(netBefore * factor);
+        const taxRatio = number(result?.net) > 0 && number(result?.gross) !== null ? result.gross / result.net : 1.21;
+        const gross = round(quantity * (grossUnit ?? netUnit * taxRatio) * factor);
+        return {mode:'exact',netBefore,net,gross,tax:round(gross-net),discountValue:round(netBefore-net),unit,quantity};
+      }
+    }
     if (displayMode === 'unit' && number(product?.pieceNet) !== null) {
       return {mode:'unit',net:product.pieceNet,unit:product.sale === 'Rollo' ? 'rollo' : 'pieza'};
     }
     if (displayMode === 'area' && number(product?.areaNet) !== null) {
       return {mode:'area',net:product.areaNet,unit:product.coverageUnit || 'm² / ml'};
     }
-    return {mode:'total',net:number(result?.net),unit:null};
+    return {mode:'total',net:number(result?.net),gross:number(result?.gross),tax:number(result?.tax),discountValue:number(result?.discountValue) ?? 0,unit:null};
   }
   root.VitaEngine = {catalog, calculate, quoteTotals, quotePrice, round};
   if (typeof module !== 'undefined') module.exports = root.VitaEngine;

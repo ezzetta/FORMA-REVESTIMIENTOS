@@ -242,10 +242,10 @@
     ].map(([label,net,detail]) => `<div class="price"><small>${escape(label)}</small><strong>${displayMoney(net)}${net !== null ? ' + IVA' : ''}</strong><small>${escape(detail)}</small></div>`).join('') : '';
     $('mode').options[1].textContent = product ? `Por ${product.sale.toLowerCase()}` : 'Presentación de venta';
     const display = $('quoteDisplay');
-    display.options[1].textContent = product?.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza';
-    display.options[1].disabled = !product || product.pieceNet === null;
-    display.options[2].textContent = `Precio por ${product?.coverageUnit || 'm² / ml'}`;
-    display.options[2].disabled = !product || product.areaNet === null;
+    display.options[2].textContent = product?.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza';
+    display.options[2].disabled = !product || product.pieceNet === null;
+    display.options[3].textContent = `Precio por ${product?.coverageUnit || 'm² / ml'}`;
+    display.options[3].disabled = !product || product.areaNet === null;
     if (display.selectedOptions[0]?.disabled) display.value = 'total';
     previewPhoto();
     updateCalculation();
@@ -270,7 +270,13 @@
 
   function linePrice(item) {
     const price = VitaEngine.quotePrice(item.product,item.result,item.displayMode);
-    return {...price,billing:price.mode === 'total' ? formatCount(item.product,item.result) : `Por ${price.unit}`};
+    let billing;
+    if (price.mode === 'total') billing = formatCount(item.product,item.result);
+    else if (price.mode === 'exact' && item.result.targetUnit) billing = `${number.format(price.quantity)} ${price.unit}${item.result.waste ? ' con merma' : ''}`;
+    else if (price.mode === 'exact' && item.result.mode === 'piece') billing = `${number.format(price.quantity)} ${price.quantity === 1 ? price.unit : `${price.unit}s`}`;
+    else if (price.mode === 'exact') billing = formatCount(item.product,{count:price.quantity});
+    else billing = `Por ${price.unit}`;
+    return {...price,billing};
   }
 
   function displayOptions(item) {
@@ -278,6 +284,7 @@
     const current = linePrice(item).mode;
     return [
       ['total','Presentación completa',true],
+      ['exact','Necesidad exacta + merma',true],
       ['unit',product.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza',product.pieceNet !== null],
       ['area',`Precio por ${product.coverageUnit || 'm² / ml'}`,product.areaNet !== null],
     ].filter(([, ,available]) => available).map(([value,label]) => `<option value="${value}"${value === current ? ' selected' : ''}>${escape(label)}</option>`).join('');
@@ -295,7 +302,9 @@
     if (!product) return null;
     try {
       const result = VitaEngine.calculate(product,{mode,quantity:decimal('quantity'),length:decimal('length'),width:decimal('width'),waste:$('wasteLabel').hidden ? 0 : decimal('waste'),discount:decimal('discount')});
-      $('calculation').innerHTML = `<strong>${money.format(result.net)} sin IVA</strong><p>${escape(scopeText(product,result))}</p>${result.discount ? `<small>${number.format(result.discount)}% de descuento</small>` : ''}`;
+      const line = linePrice({product,result,displayMode:$('quoteDisplay').value});
+      const suffix = ['unit','area'].includes(line.mode) ? ` · por ${escape(line.unit)}` : '';
+      $('calculation').innerHTML = `<strong>${money.format(line.net)} sin IVA${suffix}</strong><p>${escape(scopeText(product,result))}</p>${line.mode === 'exact' ? `<small>Se cobrará ${escape(line.billing)}, sin redondear el importe a cajas completas.</small>` : ''}${result.discount ? `<small>${number.format(result.discount)}% de descuento</small>` : ''}`;
       $('addItem').disabled = false;
       return result;
     } catch (error) {
@@ -384,7 +393,11 @@
   });
 
   function totalsMarkup() {
-    const totals = VitaEngine.quoteTotals(state.items.map(item => item.result),manualCharges().map(charge => charge.net));
+    const results = state.items.map(item => {
+      const price = linePrice(item);
+      return price.mode === 'exact' ? {...item.result,net:price.net,gross:price.gross,tax:price.tax,discountValue:price.discountValue} : item.result;
+    });
+    const totals = VitaEngine.quoteTotals(results,manualCharges().map(charge => charge.net));
     return `${totals.discountValue ? `<span>Descuentos sin IVA</span><span>${money.format(totals.discountValue)}</span>` : ''}<span>Subtotal sin IVA</span><span>${money.format(totals.net)}</span><span>IVA</span><span>${money.format(totals.tax)}</span><strong>Total final</strong><strong>${money.format(totals.gross)}</strong>`;
   }
 
@@ -401,7 +414,8 @@
     const productItems = orderedItems().map(({item,originalIndex},position) => {
       const {product,result,room,color,photo} = item;
       const line = linePrice(item);
-      return `<article class="item"><h3>${escape(product.name)}</h3><button type="button" data-remove="${originalIndex}" aria-label="Quitar ítem ${position+1}">Quitar</button><p><small>${escape([room,color].filter(Boolean).join(' · '))}</small><br>${escape(scopeText(product,result))}</p><strong>${money.format(line.net)} sin IVA${line.mode === 'total' ? '' : ` · por ${escape(line.unit)}`}</strong><label class="item-display">Mostrar al cliente<select data-display-mode="${originalIndex}">${displayOptions(item)}</select></label><details class="item-photo"><summary>${photo ? 'Cambiar foto del producto' : 'Asignar foto al producto'}</summary><div data-photo-editor="${originalIndex}"></div></details></article>`;
+      const suffix = ['unit','area'].includes(line.mode) ? ` · por ${escape(line.unit)}` : '';
+      return `<article class="item"><h3>${escape(product.name)}</h3><button type="button" data-remove="${originalIndex}" aria-label="Quitar ítem ${position+1}">Quitar</button><p><small>${escape([room,color].filter(Boolean).join(' · '))}</small><br>${escape(scopeText(product,result))}</p><strong>${money.format(line.net)} sin IVA${suffix}</strong><label class="item-display">Cómo cotizar al cliente<select data-display-mode="${originalIndex}">${displayOptions(item)}</select></label><details class="item-photo"><summary>${photo ? 'Cambiar foto del producto' : 'Asignar foto al producto'}</summary><div data-photo-editor="${originalIndex}"></div></details></article>`;
     }).join('');
     const mountingItems = manualCharges().map(charge => `<article class="item manual-item"><div><h3>${escape(charge.label)}</h3><p><small>Importe ingresado manualmente</small></p></div><strong>${money.format(charge.net)} sin IVA</strong></article>`).join('');
     $('items').innerHTML = productItems || mountingItems ? productItems+mountingItems : '<p class="subtle">Agregá un producto o un costo de montaje para empezar el presupuesto.</p>';
@@ -452,11 +466,12 @@
       if ($('showCompute').checked) {
         references.push(['Solicitado por el cliente',requestedText(p,r)]);
         if (r.waste) references.push(['Con merma',`${number.format(r.needed)} ${r.targetUnit} (${number.format(r.waste)}%)`]);
-        if (r.targetUnit) references.push(['Cobertura entregada',`${number.format(r.coverage)} ${r.targetUnit}`]);
+        if (r.targetUnit && line.mode !== 'exact') references.push(['Cobertura entregada',`${number.format(r.coverage)} ${r.targetUnit}`]);
       }
       if (r.discount) references.push(['Descuento aplicado',`${number.format(r.discount)}%`]);
       const photo = withPhotos ? photoMarkup(item.photo) : '';
-      return `<tr class="quote-item"><td><div class="quote-product${photo ? ' has-photo' : ''}">${photo}<div><strong>${index+1}. ${escape(p.name)}</strong><div class="quote-references">${references.map(([label,value])=>`<small><b>${escape(label)}:</b> ${escape(value)}</small>`).join('')}</div></div></div></td><td>${escape(line.billing)}</td><td>${money.format(line.net)}${line.mode === 'total' ? '' : `<small>por ${escape(line.unit)}</small>`}</td></tr>`;
+      const suffix = ['unit','area'].includes(line.mode) ? `<small>por ${escape(line.unit)}</small>` : '';
+      return `<tr class="quote-item"><td><div class="quote-product${photo ? ' has-photo' : ''}">${photo}<div><strong>${index+1}. ${escape(p.name)}</strong><div class="quote-references">${references.map(([label,value])=>`<small><b>${escape(label)}:</b> ${escape(value)}</small>`).join('')}</div></div></div></td><td>${escape(line.billing)}</td><td>${money.format(line.net)}${suffix}</td></tr>`;
     };
     const contact = [$('clientPhone').value,$('clientEmail').value].filter(Boolean).map(escape).join(' · ');
     const client = $('client').value || $('company').value || 'Cliente';
