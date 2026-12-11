@@ -37,6 +37,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Esperar disponibilidad del paquete
+        run: sleep 60
       - id: deployment
         uses: actions/deploy-pages@v4
     environment:
