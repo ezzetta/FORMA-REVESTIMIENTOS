@@ -1,4 +1,4 @@
-const cacheName = 'forma-cotizador-offline-v1';
+const cacheName = 'forma-cotizador-offline-v3-materiales';
 const base = self.registration.scope;
 const url = path => new URL(path,base).href;
 const page = url('index.html');

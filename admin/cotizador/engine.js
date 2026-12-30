@@ -1,6 +1,36 @@
 (function (root) {
   const number = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
   const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
+  const normalized = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/\s+/g,' ').trim();
+  // Materiales is the authoritative commercial list. Prices are already calculated
+  // there (including freight, waste, and markup); never add those charges again.
+  function materials(rows) {
+    const header = rows.findIndex(r => r.some(v => normalized(v) === 'codigo de carga') && r.some(v => normalized(v) === 'descripcion proveedor'));
+    if (header < 0) throw new Error('No se encontraron los encabezados de Materiales.');
+    const h = rows[header].map(normalized);
+    const col = name => { const i = h.indexOf(normalized(name)); if (i < 0) throw new Error('Falta la columna «'+name+'» en Materiales. Usá la planilla vigente de FORMA.'); return i; };
+    const c = Object.fromEntries(Object.entries({code:'Código de carga',name:'Descripción proveedor',category:'Categoría',surface:'Aplicación',measure:'Medida',min:'Compra mínima',count:'Presentaciones por compra mínima',yield:'Rinde por compra mínima',unit:'Unidad',pieceGross:'Precio venta por elemento ARS c/IVA',saleGross:'Precio venta compra mínima ARS c/IVA',areaGross:'Precio venta por m² / ml / u ARS c/IVA',pieceNet:'Precio neto por elemento ARS s/IVA',areaNet:'Precio neto por m² / ml / u ARS s/IVA',priceStatus:'Estado precio'}).map(([k,name])=>[k,col(name)]));
+    const vatRow = rows.slice(0,header).find(r=>r.some(v=>normalized(v)==='iva de referencia'));
+    const vat = vatRow ? number(vatRow[vatRow.findIndex(v=>normalized(v)==='iva de referencia')+1]) : null;
+    if(vat === null || vat < 0 || vat > 1) throw new Error('No se encontró un IVA de referencia válido en Materiales.');
+    const seen=new Set();
+    return rows.slice(header+1).filter(r=>String(r[c.code]??'').trim() && String(r[c.name]??'').trim()).map((r,index)=>{
+      const code=String(r[c.code]).trim(), name=String(r[c.name]).trim(), id='materiales:'+code;
+      if(seen.has(id)) throw new Error('Código duplicado en Materiales: '+code); seen.add(id);
+      const pieceNet=number(r[c.pieceNet]),pieceGross=number(r[c.pieceGross]),saleGross=number(r[c.saleGross]),areaNet=number(r[c.areaNet]),areaGross=number(r[c.areaGross]);
+      const count=number(r[c.count]),saleNet=saleGross===null?null:saleGross/(1+vat);
+      const rawMin=normalized(r[c.min]),sale=rawMin.includes('caja')?'Caja':rawMin.includes('pack')?'Pack':rawMin.includes('rollo')?'Rollo':'Unidad';
+      const unit=normalized(r[c.unit]),coverageUnit=unit==='m²'||unit==='m2'?'m²':unit==='ml'?'ml':null;
+      const minYield=number(r[c.yield]),yieldPerPiece=coverageUnit&&minYield>0&&count>0?minYield/count:null;
+      const issues=[];
+      const status=String(r[c.priceStatus]??'').trim();if(status&&normalized(status)!=='vigente')issues.push(status);
+      const validPack=Number.isInteger(count)&&count>0&&pieceNet>0&&pieceGross>0&&saleGross>0&&saleNet>0&&Math.abs(saleGross-pieceGross*count)<0.021&&Math.abs(pieceNet*(1+vat)-pieceGross)<0.021;
+      if(!validPack)issues.push('Precio o compra mínima inconsistente: guardar/recalcular la planilla antes de cotizar.');
+      if(coverageUnit&&!yieldPerPiece)issues.push('Sin rendimiento de compra mínima confirmado.');
+      if(coverageUnit&&yieldPerPiece&&areaGross!==null&&Math.abs(areaGross-saleGross/minYield)>0.021)issues.push('Revisar rendimiento y precio por superficie de la planilla.');
+      return {id,code,index,name,surface:String(r[c.surface]||'Otro'),quality:String(r[c.category]||''),colors:'',measure:String(r[c.measure]||''),sale,count,validPack,pieceNet,pieceGross,saleNet,saleGross,areaNet,areaGross,coverageUnit,yieldPerPiece,issues,sourceVersion:'materiales-v1'};
+    });
+  }
   function catalog(rows) {
     if (!rows.some(row => row[2] === 'Producto' && row[3] === 'Unidad sin IVA' && row[10] === 'Caja con IVA')) {
       throw new Error('El archivo debe incluir la hoja Lista rápida del cotizador, con sus encabezados.');
@@ -101,6 +131,6 @@
     }
     return {mode:'total',net:number(result?.net),gross:number(result?.gross),tax:number(result?.tax),discountValue:number(result?.discountValue) ?? 0,unit:null};
   }
-  root.VitaEngine = {catalog, calculate, quoteTotals, quotePrice, round};
+  root.VitaEngine = {catalog, materials, calculate, quoteTotals, quotePrice, round};
   if (typeof module !== 'undefined') module.exports = root.VitaEngine;
 })(globalThis);

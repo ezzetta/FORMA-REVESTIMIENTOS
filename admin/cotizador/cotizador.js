@@ -162,10 +162,12 @@
     changeQuote(); showQuote();
   }
 
+  const activeCatalog = () => !state.catalogImportFailed && state.catalog.length && state.catalog.every(p=>p.sourceVersion==='materiales-v1') ? state.catalog : [];
   function populateCatalog() {
-    $('catalogStatus').textContent = state.catalog.length ? `${state.catalog.length} productos · ${state.source}` : 'Cargá el Excel que contiene la hoja «Lista rápida».';
-    $('surface').innerHTML = '<option value="">Todas</option>'+[...new Set(state.catalog.map(p => p.surface))].sort().map(s => `<option>${escape(s)}</option>`).join('');
-    $('productFields').disabled = !state.catalog.length;
+    const current = activeCatalog();
+    $('catalogStatus').textContent = current.length ? `${current.length} productos · ${state.source} · hoja Materiales` : 'Cargá la planilla vigente de FORMA (hoja Materiales). La lista rápida anterior no se utiliza para nuevas cotizaciones.';
+    $('surface').innerHTML = '<option value="">Todas</option>'+[...new Set(current.map(p => p.surface))].sort().map(s => `<option>${escape(s)}</option>`).join('');
+    $('productFields').disabled = !current.length;
     filterProducts();
   }
 
@@ -181,9 +183,9 @@
     $('reviewStatus').textContent = 'Leyendo y revisando el Excel…';
     try {
       const incoming = await VitaWorkbook.readCatalog(file);
-      if (!incoming.length) throw new Error('La hoja Lista rápida no contiene productos.');
+      if (!incoming.length) throw new Error('La hoja Materiales no contiene productos.');
       const ids = new Set(incoming.map(p => p.id));
-      if (ids.size !== incoming.length) throw new Error('Hay productos duplicados con el mismo nombre, colores y proveedor. Revisá la lista.');
+      if (ids.size !== incoming.length) throw new Error('Hay códigos de carga duplicados. Revisá la planilla.');
       const previous = new Map(state.catalog.map(p => [p.id,p]));
       const updated = incoming.filter(p => {
         const old = previous.get(p.id);
@@ -198,12 +200,13 @@
         ...removed.map(p => `Ya no está en la lista · ${p.name}`),
         ...(state.catalog.length ? added.map(p => `Nuevo · ${p.name}`) : []),
       ];
-      $('reviewStatus').textContent = `${incoming.length} productos. ${flagged.length} con observaciones.` + (state.catalog.length ? ` ${updated.length} modificados, ${added.length} nuevos y ${removed.length} retirados.` : '');
+      $('reviewStatus').textContent = `Lista actualizada: ${incoming.length} productos. ${flagged.length} con observaciones.` + (state.catalog.length ? ` ${updated.length} modificados, ${added.length} nuevos y ${removed.length} retirados.` : '');
       $('reviewList').innerHTML = notices.map(n => `<li>${escape(n)}</li>`).join('');
       $('reviewDetails').hidden = !notices.length;
-      $('applyList').hidden = false;
-      pending = {catalog:incoming,source:file.name};
-    } catch (error) { $('reviewStatus').textContent = error.message || 'No se pudo abrir el Excel.'; }
+      Object.assign(state,{catalog:incoming,source:file.name+(file.lastModified?' · archivo del '+date.format(new Date(file.lastModified)):''),catalogImportFailed:false});
+      $('search').value = '';
+      populateCatalog(); save(); showQuote();
+    } catch (error) { state.catalogImportFailed=true; populateCatalog(); save(); $('reviewStatus').textContent = (error.message || 'No se pudo abrir el Excel.')+' No se usarán precios anteriores; volvé a cargar un Excel válido.'; }
     finally { input.value = ''; input.disabled = false; }
   });
 
@@ -217,13 +220,13 @@
     save();
   });
 
-  function selected() { return state.catalog.find(p => p.id === $('product').value); }
+  function selected() { return activeCatalog().find(p => p.id === $('product').value); }
 
   function filterProducts() {
     const current = $('product').value;
     const term = normalize($('search').value.trim());
     const surface = $('surface').value;
-    const found = state.catalog.filter(p => (!surface || p.surface === surface) && normalize(`${p.name} ${p.colors}`).includes(term));
+    const found = activeCatalog().filter(p => (!surface || p.surface === surface) && normalize(`${p.name} ${p.code} ${p.colors} ${p.quality} ${p.measure}`).includes(term));
     $('product').innerHTML = `<option value="">${found.length ? 'Elegí un producto' : 'Sin productos para mostrar'}</option>` + found.map(p => `<option value="${escape(p.id)}">${escape(p.name)}${p.colors ? ' — '+escape(p.colors) : ''}</option>`).join('');
     if (found.some(p => p.id === current)) $('product').value = current;
     showProduct();
@@ -232,14 +235,14 @@
   function showProduct() {
     const product = selected();
     $('photo').value = '';
-    $('productNote').hidden = !product?.issues.length;
-    $('productNote').textContent = product?.issues.join(' ') || '';
+    $('productNote').hidden = !product;
+    $('productNote').textContent = product ? [product.code,...product.issues].filter(Boolean).join(' · ') : '';
     $('color').innerHTML = '<option value="">A definir</option>' + (product ? String(product.colors).split(/\s*·\s*/).filter(Boolean).map(c => `<option>${escape(c)}</option>`).join('') : '');
     $('prices').innerHTML = product ? [
-      [product.sale === 'Rollo' ? 'Por rollo' : 'Por pieza',product.pieceNet,product.sale === 'Caja' || product.sale === 'Pack' ? 'Referencia por pieza' : 'Precio de venta'],
-      [`Por ${product.coverageUnit || 'm² / ml'}`,product.areaNet,'Referencia de la lista'],
-      [`Por ${product.sale.toLowerCase()}`,product.saleNet,product.yieldPerPiece ? `${number.format(product.count * product.yieldPerPiece)} ${product.coverageUnit} por ${product.sale.toLowerCase()}` : `${product.count} elemento${product.count === 1 ? '' : 's'}`],
-    ].map(([label,net,detail]) => `<div class="price"><small>${escape(label)}</small><strong>${displayMoney(net)}${net !== null ? ' + IVA' : ''}</strong><small>${escape(detail)}</small></div>`).join('') : '';
+      [product.sale === 'Rollo' ? 'Por rollo' : 'Por pieza',product.pieceNet,product.pieceGross,product.sale === 'Caja' || product.sale === 'Pack' ? 'Referencia por pieza' : 'Precio de venta'],
+      [`Por ${product.coverageUnit || 'unidad'}`,product.areaNet,product.areaGross,'Referencia de la planilla'],
+      [`Por ${product.sale.toLowerCase()}`,product.saleNet,product.saleGross,product.yieldPerPiece ? `${number.format(product.count * product.yieldPerPiece)} ${product.coverageUnit} por ${product.sale.toLowerCase()}` : `${product.count} elemento${product.count === 1 ? '' : 's'}`],
+    ].map(([label,net,gross,detail]) => `<div class="price"><small>${escape(label)}</small><strong>${displayMoney(net)}${net !== null ? ' + IVA' : ''}</strong>${gross !== null ? `<small>${displayMoney(gross)} IVA incluido</small>` : ''}<small>${escape(detail)}</small></div>`).join('') : '';
     $('mode').options[1].textContent = product ? `Por ${product.sale.toLowerCase()}` : 'Presentación de venta';
     const display = $('quoteDisplay');
     display.options[2].textContent = product?.sale === 'Rollo' ? 'Precio por rollo' : 'Precio por unidad / pieza';
@@ -411,6 +414,9 @@
   }
 
   function showQuote() {
+    const currentById = new Map(activeCatalog().map(p=>[p.id,p]));
+    const stale = state.items.some(({product})=>{const current=currentById.get(product.id);return !current || ['pieceNet','pieceGross','saleNet','saleGross','areaNet','areaGross','count','yieldPerPiece'].some(k=>current[k]!==product[k]);});
+    $('stalePrices').hidden = !stale;
     const productItems = orderedItems().map(({item,originalIndex},position) => {
       const {product,result,room,color,photo} = item;
       const line = linePrice(item);

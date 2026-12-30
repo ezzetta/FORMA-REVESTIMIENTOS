@@ -39,11 +39,11 @@
     if (!file || file.size < 22 || file.size > 25_000_000) throw new Error('Elegí un Excel .xlsx de hasta 25 MB.');
     const read = zip(await file.arrayBuffer());
     const workbook = xml(await read('xl/workbook.xml'));
-    const sheet = tags(workbook,'sheet').find(s => s.getAttribute('name').toLowerCase() === 'lista rápida');
-    if (!sheet) throw new Error('El Excel debe incluir la hoja Lista rápida.');
+    const sheet = tags(workbook,'sheet').find(s => s.getAttribute('name').trim().toLowerCase() === 'materiales');
+    if (!sheet) throw new Error('Cargá la planilla vigente de FORMA con la hoja Materiales. No se admite la lista rápida anterior.');
     const id = sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
     const rel = tags(xml(await read('xl/_rels/workbook.xml.rels')),'Relationship').find(r => r.getAttribute('Id') === id);
-    if (!rel) throw new Error('No se encontró la hoja Lista rápida.');
+    if (!rel) throw new Error('No se encontró la hoja Materiales.');
     const path = new URL(rel.getAttribute('Target'), 'https://excel.invalid/xl/workbook.xml').pathname.slice(1);
     const shared = await read('xl/sharedStrings.xml',false);
     const pool = shared ? tags(xml(shared),'si').map(strings) : [];
@@ -53,14 +53,14 @@
         const letters = cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0];
         if (!letters) continue;
         const col = [...letters].reduce((n,c) => n * 26 + c.charCodeAt(0)-64,0)-1;
-        if (col > 19) continue;
+        if (col > 255) continue;
         const value = tags(cell,'v')[0]?.textContent;
         const type = cell.getAttribute('t');
         result[col] = type === 's' ? pool[Number(value)] : type === 'inlineStr' ? strings(cell) : type === 'str' ? value : type === 'e' || value === undefined ? null : Number(value);
       }
       return result;
     });
-    return root.VitaEngine.catalog(rows);
+    return root.VitaEngine.materials(rows);
   }
   root.VitaWorkbook = {readCatalog};
 })(globalThis);

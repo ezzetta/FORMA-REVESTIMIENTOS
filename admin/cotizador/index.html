@@ -8,10 +8,10 @@
   <link rel="icon" href="../../assets/icon.svg">
   <link rel="stylesheet" href="cotizador.css?v=20261211-necesidad-exacta">
   <script defer src="../../data/catalog-data.js"></script>
-  <script defer src="engine.js?v=20261211-necesidad-exacta"></script>
-  <script defer src="xlsx.js"></script>
+  <script defer src="engine.js?v=20261230-materiales"></script>
+  <script defer src="xlsx.js?v=20261230-materiales"></script>
   <script defer src="quote-archive.js"></script>
-  <script defer src="cotizador.js?v=20261211-necesidad-exacta"></script>
+  <script defer src="cotizador.js?v=20261230-materiales"></script>
   <script defer src="offline.js"></script>
 </head>
 <body>
@@ -22,9 +22,9 @@
       <div class="section-head"><p id="offlineStatus" role="status">Descargá el cotizador y sus fotos para usarlos sin conexión.</p><button type="button" id="prepareOffline">Descargar para usar sin conexión</button></div>
     </section>
     <section class="panel import-panel" aria-labelledby="importTitle">
-      <div class="section-head"><div><h2 id="importTitle">1. Lista de precios</h2><p id="catalogStatus" aria-live="polite">Cargá el Excel que contiene la hoja «Lista rápida».</p></div><label class="upload">Revisar Excel <input id="upload" type="file" accept=".xlsx"></label></div>
+      <div class="section-head"><div><h2 id="importTitle">1. Lista de precios</h2><p id="catalogStatus" aria-live="polite">Cargá la planilla vigente de FORMA (hoja Materiales).</p></div><label class="upload">Cargar Excel <input id="upload" type="file" accept=".xlsx"></label></div>
       <div id="review" hidden><p id="reviewStatus" role="status"></p><details id="reviewDetails" hidden><summary>Ver observaciones y cambios</summary><ul id="reviewList"></ul></details><button id="applyList" class="primary" type="button" hidden>Usar esta lista</button></div>
-      <p class="subtle">El Excel se lee en este navegador. Para importar precios calculados, guardá el archivo en Excel antes de cargarlo.</p>
+      <p class="subtle">El Excel se lee en este navegador. Guardá la planilla con los valores calculados antes de cargarla. Si la importación es válida, reemplaza automáticamente la lista anterior.</p>
     </section>
     <div class="columns">
       <section class="panel" aria-labelledby="calcTitle">
@@ -62,6 +62,7 @@
           <p class="subtle">Ingresá los importes sin IVA. Se mostrarán separados y se sumará el IVA al total.</p>
           <div class="two"><label>Mano de obra de montaje<input id="installationLabor" type="number" min="0" step="any" inputmode="decimal" placeholder="0,00"></label><label>Materiales de montaje<input id="installationMaterials" type="number" min="0" step="any" inputmode="decimal" placeholder="0,00"></label></div>
         </section>
+        <p id="stalePrices" class="notice" role="status" hidden>El presupuesto contiene ítems guardados con precios anteriores o sin validar contra la lista vigente. Para actualizarlo, quitá esos ítems y agregalos otra vez eligiendo su código y terminación exactos. Los presupuestos guardados no se modifican automáticamente.</p>
         <div id="items" class="item-list"></div>
         <div id="totals" class="totals"></div>
         <details><summary>Qué mostrar en el PDF</summary>
